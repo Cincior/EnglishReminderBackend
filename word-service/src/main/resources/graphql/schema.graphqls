@@ -7,13 +7,13 @@ type WordData {
     memorizeChance: Float!
     correctAnswersCount: Int!
     incorrectAnswersCount: Int!
+    averageTimeToAnswer: Float!
+    scheduledNotificationsCount: Int!
 }
 
-enum Category {
-    LEARNED
-    NOT_LEARNED
-    LEARN_LATER
-    LEARN_NOW
+type Category {
+    id: ID!
+    name: String!
 }
 
 type AddWordResult {
@@ -38,6 +38,11 @@ type DeleteWordPayload {
     wordId: ID!
 }
 
+type DeleteCategoryPayload {
+    deleted: Boolean!
+    categoryId: ID!
+}
+
 type WordTestResultPayload {
     wordId: ID!
     isCorrect: Boolean!
@@ -52,18 +57,28 @@ input InputWordData {
     word: String!
     translation: String!
     forceDuplicate: Boolean!
-    category: Category!
+    categoryId: ID!
+}
+
+input AddCategoryInput {
+    name: String!
+}
+
+input UpdateCategoryInput {
+    categoryId: ID!
+    name: String!
 }
 
 input SetCategoryInput {
     wordId: ID!
-    category: Category!
+    categoryId: ID!
 }
 
 input UpdateWordInput {
     wordId: ID!
     word: String!
     translation: String!
+    categoryId: ID!
 }
 
 input ScheduleNotificationInput {
@@ -73,10 +88,14 @@ input ScheduleNotificationInput {
 
 type Query {
     getUserWords: [WordData!]!
+    getUserCategories: [Category!]!
 }
 
 type Mutation {
     addWord(input: InputWordData!): AddWordResult!
+    addCategory(input: AddCategoryInput!): Category!
+    updateCategory(input: UpdateCategoryInput!): Category!
+    deleteCategory(categoryId: ID!): DeleteCategoryPayload!
     testWord(wordId: ID!, translation: String!, timeToAnswer: Float!): WordTestResultPayload!
     setCategory(setCategoryInput: SetCategoryInput!): SetCategoryPayload!
     updateWord(input: UpdateWordInput!): UpdateWordPayload!

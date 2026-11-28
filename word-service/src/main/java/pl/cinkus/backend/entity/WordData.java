@@ -37,8 +37,7 @@ public class WordData {
     @Column(nullable = false, updatable = false)
     private Instant insertDateTime;
 
-    @Builder.Default
-    @Enumerated(EnumType.STRING)
-    @Column
-    private Category category = Category.NOT_LEARNED;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "category_id")
+    private Category category;
 }

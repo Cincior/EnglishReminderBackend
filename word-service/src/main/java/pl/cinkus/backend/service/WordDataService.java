@@ -9,8 +9,10 @@ import pl.cinkus.backend.codegen.types.*;
 import pl.cinkus.backend.dto.PredictRequestData;
 import pl.cinkus.backend.dto.PredictResponseData;
 import pl.cinkus.backend.dto.WordDataDTO;
+import pl.cinkus.backend.dto.CategoryDTO;
 import pl.cinkus.backend.entity.Notification;
 import pl.cinkus.backend.entity.NotificationOutbox;
+import pl.cinkus.backend.entity.Category;
 import pl.cinkus.backend.exception.ErrorCode;
 import pl.cinkus.backend.exception.WordServiceException;
 import pl.cinkus.backend.mapper.WordDataMapper;
@@ -44,6 +46,7 @@ public class WordDataService {
     private final RabbitMqMessageSender rabbitMqMessageSender;
     private final NotificationRepository notificationRepository;
     private final NotificationOutboxRepository notificationOutboxRepository;
+    private final CategoryService categoryService;
 
     public List<WordDataDTO> getUserWords(UUID ownerId) {
         List<WordData> wordDataList = wordDataRepository.findByOwnerId(ownerId);
@@ -54,16 +57,27 @@ public class WordDataService {
         List<WordTestResult> wordTestResults = wordTestResultRepository.findAllByUserId(ownerId);
         Map<UUID, Integer> correctAnswersByWordId = new HashMap<>();
         Map<UUID, Integer> incorrectAnswersByWordId = new HashMap<>();
+        Map<UUID, Double> answerTimeTotalsByWordId = new HashMap<>();
+        Map<UUID, Integer> answerCountsByWordId = new HashMap<>();
         for (WordTestResult result : wordTestResults) {
             Map<UUID, Integer> answersByWordId = result.isCorrect()
                     ? correctAnswersByWordId
                     : incorrectAnswersByWordId;
             answersByWordId.merge(result.getWordId(), 1, Integer::sum);
+            answerTimeTotalsByWordId.merge(result.getWordId(), (double) result.getTimeToAnswer(), Double::sum);
+            answerCountsByWordId.merge(result.getWordId(), 1, Integer::sum);
         }
 
         if (wordTestResults.isEmpty()) {
             return wordDataList.stream()
-                    .map(word -> WordDataMapper.toDTO(word, -1, 0, 0))
+                    .map(word -> WordDataMapper.toDTO(
+                            word,
+                            -1,
+                            0,
+                            0,
+                            0,
+                            scheduledNotificationsCount(word.getId())
+                    ))
                     .toList();
         }
 
@@ -77,7 +91,9 @@ public class WordDataService {
                             word,
                             -1,
                             correctAnswersByWordId.getOrDefault(word.getId(), 0),
-                            incorrectAnswersByWordId.getOrDefault(word.getId(), 0)
+                            incorrectAnswersByWordId.getOrDefault(word.getId(), 0),
+                            averageTimeToAnswer(word.getId(), answerTimeTotalsByWordId, answerCountsByWordId),
+                            scheduledNotificationsCount(word.getId())
                     ))
                     .toList();
         }
@@ -97,15 +113,33 @@ public class WordDataService {
                             word,
                             probability,
                             correctAnswersByWordId.getOrDefault(word.getId(), 0),
-                            incorrectAnswersByWordId.getOrDefault(word.getId(), 0)
+                            incorrectAnswersByWordId.getOrDefault(word.getId(), 0),
+                            averageTimeToAnswer(word.getId(), answerTimeTotalsByWordId, answerCountsByWordId),
+                            scheduledNotificationsCount(word.getId())
                     );
                 })
                 .toList();
     }
 
+    private int scheduledNotificationsCount(UUID wordId) {
+        return Math.toIntExact(notificationRepository.countByWord_Id(wordId));
+    }
+
+    private float averageTimeToAnswer(
+            UUID wordId,
+            Map<UUID, Double> answerTimeTotalsByWordId,
+            Map<UUID, Integer> answerCountsByWordId
+    ) {
+        int answerCount = answerCountsByWordId.getOrDefault(wordId, 0);
+        return answerCount == 0
+                ? 0
+                : (float) (answerTimeTotalsByWordId.get(wordId) / answerCount);
+    }
+
     @Transactional
-    public AddWordResult addWord(InputWordData inputWordData, UUID ownerId) {
+    public AddWordResult addWord(InputWordData inputWordData, UUID ownerId, UUID categoryId) {
         validation.validate(inputWordData.getWord(), inputWordData.getTranslation());
+        Category category = categoryService.getAvailableCategory(categoryId, ownerId);
 
         if (!inputWordData.getForceDuplicate()) {
             return wordDataRepository.findFirstByOwnerIdAndWord(ownerId, inputWordData.getWord())
@@ -113,10 +147,10 @@ public class WordDataService {
                             .created(false)
                             .existingWordId(existingWord.getId().toString())
                             .build())
-                    .orElseGet(() -> saveWord(inputWordData, ownerId));
+                    .orElseGet(() -> saveWord(inputWordData, ownerId, category));
         }
 
-        return saveWord(inputWordData, ownerId);
+        return saveWord(inputWordData, ownerId, category);
     }
 
     @Transactional
@@ -140,13 +174,13 @@ public class WordDataService {
         return wordTestResultRepository.save(result);
     }
 
-    private AddWordResult saveWord(InputWordData inputWordData, UUID ownerId) {
+    private AddWordResult saveWord(InputWordData inputWordData, UUID ownerId, Category category) {
         WordData word = WordData.builder()
                 .id(UUID.randomUUID())
                 .ownerId(ownerId)
                 .word(inputWordData.getWord())
                 .translation(inputWordData.getTranslation())
-                .category(WordDataMapper.toEntityCategory(inputWordData.getCategory()))
+                .category(category)
                 .build();
 
         WordData savedWord = wordDataRepository.save(word);
@@ -157,19 +191,19 @@ public class WordDataService {
     }
 
     @Transactional
-    public void setCategory(UUID wordId, UUID userId, Category category) {
-        if (category == null) {
-            throw new WordServiceException(ErrorCode.CATEGORY_NOT_FOUND, "No such category!");
-        }
+    public CategoryDTO setCategory(UUID wordId, UUID userId, UUID categoryId) {
         WordData wordData = wordDataRepository.findByOwnerIdAndId(userId, wordId)
                 .orElseThrow(() -> new WordServiceException(ErrorCode.WORD_NOT_FOUND, "We did not find your word!"));
 
-        wordData.setCategory(WordDataMapper.toEntityCategory(category));
+        Category category = categoryService.getAvailableCategory(categoryId, userId);
+        wordData.setCategory(category);
+        return CategoryService.toDTO(category);
     }
 
     @Transactional
-    public void updateWord(UpdateWordInput input, UUID ownerId, UUID wordId) {
+    public void updateWord(UpdateWordInput input, UUID ownerId, UUID wordId, UUID categoryId) {
         validation.validate(input.getWord(), input.getTranslation());
+        Category category = categoryService.getAvailableCategory(categoryId, ownerId);
 
         WordData wordData = wordDataRepository.findByOwnerIdAndId(ownerId, wordId)
                 .orElseThrow(() -> new WordServiceException(
@@ -179,6 +213,7 @@ public class WordDataService {
 
         wordData.setWord(input.getWord());
         wordData.setTranslation(input.getTranslation());
+        wordData.setCategory(category);
     }
 
     @Transactional

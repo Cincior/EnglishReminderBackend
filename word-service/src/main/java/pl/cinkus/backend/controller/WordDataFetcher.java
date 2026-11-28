@@ -9,9 +9,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import pl.cinkus.backend.codegen.types.*;
+import pl.cinkus.backend.dto.CategoryDTO;
 import pl.cinkus.backend.dto.WordDataDTO;
 import pl.cinkus.backend.exception.ErrorCode;
 import pl.cinkus.backend.exception.WordServiceException;
+import pl.cinkus.backend.service.CategoryService;
 import pl.cinkus.backend.service.WordDataService;
 
 import java.time.Instant;
@@ -24,6 +26,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class WordDataFetcher {
     private final WordDataService wordDataService;
+    private final CategoryService categoryService;
 
     @PreAuthorize("hasRole('USER')")
     @QueryMapping
@@ -31,10 +34,52 @@ public class WordDataFetcher {
         return wordDataService.getUserWords(parseUuid(getUserId(), "ownerId"));
     }
 
+    @PreAuthorize("hasRole('USER')")
+    @QueryMapping
+    public List<CategoryDTO> getUserCategories() {
+        return categoryService.getUserCategories(parseUuid(getUserId(), "ownerId"));
+    }
+
+    @PreAuthorize("hasRole('USER')")
+    @MutationMapping
+    public CategoryDTO addCategory(@Argument(name = "input") AddCategoryInput input) {
+        return categoryService.addCategory(
+                input.getName(),
+                parseUuid(getUserId(), "ownerId")
+        );
+    }
+
+    @PreAuthorize("hasRole('USER')")
+    @MutationMapping
+    public CategoryDTO updateCategory(@Argument(name = "input") UpdateCategoryInput input) {
+        return categoryService.updateCategory(
+                parseUuid(input.getCategoryId(), "categoryId"),
+                input.getName(),
+                parseUuid(getUserId(), "ownerId")
+        );
+    }
+
+    @PreAuthorize("hasRole('USER')")
+    @MutationMapping
+    public DeleteCategoryPayload deleteCategory(@Argument String categoryId) {
+        categoryService.deleteCategory(
+                parseUuid(categoryId, "categoryId"),
+                parseUuid(getUserId(), "ownerId")
+        );
+        return DeleteCategoryPayload.newBuilder()
+                .deleted(true)
+                .categoryId(categoryId)
+                .build();
+    }
+
     @MutationMapping
     @PreAuthorize("hasRole('USER')")
     public AddWordResult addWord(@Argument(name = "input") InputWordData inputWordData) {
-        return wordDataService.addWord(inputWordData, parseUuid(getUserId(), "ownerId"));
+        return wordDataService.addWord(
+                inputWordData,
+                parseUuid(getUserId(), "ownerId"),
+                parseUuid(inputWordData.getCategoryId(), "categoryId")
+        );
     }
 
     @MutationMapping
@@ -60,14 +105,17 @@ public class WordDataFetcher {
     @MutationMapping
     @PreAuthorize("hasRole('USER')")
     public SetCategoryPayload setCategory(@Argument(name = "setCategoryInput") SetCategoryInput setCategoryInput) {
-        wordDataService.setCategory(
+        CategoryDTO category = wordDataService.setCategory(
                 parseUuid(setCategoryInput.getWordId(), "wordId"),
                 parseUuid(getUserId(), "userId"),
-                setCategoryInput.getCategory()
+                parseUuid(setCategoryInput.getCategoryId(), "categoryId")
         );
         return SetCategoryPayload.newBuilder()
                 .wordId(setCategoryInput.getWordId())
-                .category(setCategoryInput.getCategory())
+                .category(pl.cinkus.backend.codegen.types.Category.newBuilder()
+                        .id(category.getId())
+                        .name(category.getName())
+                        .build())
                 .build();
     }
 
@@ -77,7 +125,8 @@ public class WordDataFetcher {
         wordDataService.updateWord(
                 input,
                 parseUuid(getUserId(), "ownerId"),
-                parseUuid(input.getWordId(), "wordId")
+                parseUuid(input.getWordId(), "wordId"),
+                parseUuid(input.getCategoryId(), "categoryId")
         );
         return UpdateWordPayload.newBuilder()
                 .wordId(input.getWordId())

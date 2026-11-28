@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -27,6 +29,7 @@ public class NotificationOutbox {
             nullable = false,
             foreignKey = @ForeignKey(name = "fk_notification_outbox")
     )
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private Notification notification;
     @Builder.Default
     private Integer publishTries = 0;
