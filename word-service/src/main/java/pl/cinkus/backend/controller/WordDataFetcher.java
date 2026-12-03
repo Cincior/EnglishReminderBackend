@@ -115,6 +115,7 @@ public class WordDataFetcher {
                 .category(pl.cinkus.backend.codegen.types.Category.newBuilder()
                         .id(category.getId())
                         .name(category.getName())
+                        .isDefault(category.getIsDefault())
                         .build())
                 .build();
     }

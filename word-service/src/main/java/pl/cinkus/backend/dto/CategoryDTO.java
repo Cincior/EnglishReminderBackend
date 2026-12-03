@@ -12,4 +12,5 @@ import lombok.NoArgsConstructor;
 public class CategoryDTO {
     private String id;
     private String name;
+    private Boolean isDefault;
 }

@@ -19,10 +19,10 @@ public class MobileNotificationService {
 
     public void sendNotification(SendMobileNotificationMessage message) {
         try {
-            String fcmToken = identityGrpcClient.getFcmToken(message.getUserId());
-            log.warn("FCM:{}", fcmToken);
+            String installationId = identityGrpcClient.getInstallationId(message.getUserId());
+            log.warn("Installation ID:{}", installationId);
             String responseId = firebaseMessaging.send(
-                    createMessage(message, fcmToken)
+                    createMessage(message, installationId)
             );
             log.info("Notification sent: {}", responseId);
         } catch (FirebaseMessagingException exception) {
@@ -32,9 +32,9 @@ public class MobileNotificationService {
         }
     }
 
-    private Message createMessage(SendMobileNotificationMessage message, String fcmToken) {
+    private Message createMessage(SendMobileNotificationMessage message, String installationId) {
         return Message.builder()
-                .setFid(fcmToken)
+                .setFid(installationId)
                 .setNotification(
                         Notification.builder()
                                 .setTitle(message.getWord())

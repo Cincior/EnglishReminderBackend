@@ -103,6 +103,7 @@ public class CategoryService {
         return CategoryDTO.builder()
                 .id(category.getId().toString())
                 .name(category.getName())
+                .isDefault(category.getOwnerId() == null)
                 .build();
     }
 

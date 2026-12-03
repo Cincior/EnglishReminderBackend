@@ -2,30 +2,30 @@ package pl.cinkus.notification_service.client;
 
 import org.springframework.grpc.client.GrpcChannelFactory;
 import org.springframework.stereotype.Component;
-import pl.cinkus.grpc.GetUserFcmTokenRequest;
-import pl.cinkus.grpc.GetUserFcmTokenResponse;
-import pl.cinkus.grpc.UserFcmServiceGrpc;
+import pl.cinkus.grpc.GetUserInstallationIdRequest;
+import pl.cinkus.grpc.GetUserInstallationIdResponse;
+import pl.cinkus.grpc.InstallationIdServiceGrpc;
 
 import java.util.UUID;
 
 @Component
 public class IdentityGrpcClient {
-    private final UserFcmServiceGrpc.UserFcmServiceBlockingStub identityStub;
+    private final InstallationIdServiceGrpc.InstallationIdServiceBlockingStub installationIdStub;
 
     public IdentityGrpcClient(GrpcChannelFactory channelFactory) {
-        this.identityStub = UserFcmServiceGrpc.newBlockingStub(
+        this.installationIdStub = InstallationIdServiceGrpc.newBlockingStub(
                 channelFactory.createChannel("identity")
         );
     }
 
-    public String getFcmToken(UUID userId) {
-        GetUserFcmTokenResponse response =
-                identityStub.getUserFcmToken(
-                        GetUserFcmTokenRequest.newBuilder()
+    public String getInstallationId(UUID userId) {
+        GetUserInstallationIdResponse response =
+                installationIdStub.getUserInstallationId(
+                        GetUserInstallationIdRequest.newBuilder()
                                 .setUserId(userId.toString())
                                 .build()
                 );
 
-        return response.getFcmToken();
+        return response.getInstallationId();
     }
 }
