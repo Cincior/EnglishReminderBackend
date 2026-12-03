@@ -5,27 +5,27 @@ import io.grpc.stub.StreamObserver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.grpc.server.service.GrpcService;
 import pl.cinkus.IdentityService.service.IdentityService;
-import pl.cinkus.grpc.GetUserFcmTokenResponse;
-import pl.cinkus.grpc.GetUserFcmTokenRequest;
-import pl.cinkus.grpc.UserFcmServiceGrpc;
+import pl.cinkus.grpc.GetUserInstallationIdResponse;
+import pl.cinkus.grpc.GetUserInstallationIdRequest;
+import pl.cinkus.grpc.InstallationIdServiceGrpc;
 
 import java.util.UUID;
 
 @GrpcService
 @RequiredArgsConstructor
-public class UserFcmGrpcService extends UserFcmServiceGrpc.UserFcmServiceImplBase {
+public class InstallationIdGrpcService extends InstallationIdServiceGrpc.InstallationIdServiceImplBase {
     private final IdentityService identityService;
 
     @Override
-    public void getUserFcmToken(
-            GetUserFcmTokenRequest request,
-            StreamObserver<GetUserFcmTokenResponse> responseObserver
+    public void getUserInstallationId(
+            GetUserInstallationIdRequest request,
+            StreamObserver<GetUserInstallationIdResponse> responseObserver
     ) {
         try {
             UUID userId = UUID.fromString(request.getUserId());
-            String fcmToken = identityService.getInstallationId(userId);
+            String installationId = identityService.getInstallationId(userId);
 
-            if (fcmToken == null || fcmToken.isBlank()) {
+            if (installationId == null || installationId.isBlank()) {
                 responseObserver.onError(
                         Status.NOT_FOUND.asRuntimeException()
                 );
@@ -33,8 +33,8 @@ public class UserFcmGrpcService extends UserFcmServiceGrpc.UserFcmServiceImplBas
             }
 
             responseObserver.onNext(
-                    GetUserFcmTokenResponse.newBuilder()
-                            .setFcmToken(fcmToken)
+                    GetUserInstallationIdResponse.newBuilder()
+                            .setInstallationId(installationId)
                             .build());
             responseObserver.onCompleted();
         } catch (IllegalArgumentException exception) {

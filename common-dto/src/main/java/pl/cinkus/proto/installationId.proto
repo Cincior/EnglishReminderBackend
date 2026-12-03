@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "pl.cinkus.grpc";
+option java_outer_classname = "InstallationIdProto";
+
+service InstallationIdService {
+  rpc getUserInstallationId (GetUserInstallationIdRequest) returns (GetUserInstallationIdResponse);
+}
+
+message GetUserInstallationIdRequest {
+  string user_id = 1;
+}
+
+message GetUserInstallationIdResponse {
+  string installation_id = 1;
+}
