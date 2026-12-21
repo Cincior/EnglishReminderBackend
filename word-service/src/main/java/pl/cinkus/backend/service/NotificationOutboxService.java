@@ -7,6 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 import pl.cinkus.backend.entity.NotificationOutbox;
 import pl.cinkus.backend.repository.NotificationOutboxRepository;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,16 +16,19 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class NotificationOutboxService {
     private static final int MAX_TRIES = 5;
+    private static final Duration PUBLISHING_LEASE = Duration.ofMinutes(5);
     private final NotificationOutboxRepository notificationOutboxRepository;
 
     @Transactional
     public List<NotificationOutbox> claimPendingNotifications() {
+        Instant now = Instant.now();
         List<NotificationOutbox> outboxes =
-                notificationOutboxRepository.findAllByIsPublishedAndIsFailedAndIsPublishing(
-                        false, false, false
-                );
+                notificationOutboxRepository.findPendingForPublishing(now.minus(PUBLISHING_LEASE));
 
-        outboxes.forEach(outbox -> outbox.setPublishing(true));
+        outboxes.forEach(outbox -> {
+            outbox.setPublishing(true);
+            outbox.setPublishingSince(now);
+        });
         return outboxes;
     }
 
@@ -31,12 +36,14 @@ public class NotificationOutboxService {
     public void releasePublishing(UUID outboxId) {
         NotificationOutbox outbox = findOutbox(outboxId);
         outbox.setPublishing(false);
+        outbox.setPublishingSince(null);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markPublishing(UUID outboxId) {
         NotificationOutbox outbox = findOutbox(outboxId);
         outbox.setPublishing(true);
+        outbox.setPublishingSince(Instant.now());
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -44,6 +51,7 @@ public class NotificationOutboxService {
         NotificationOutbox outbox = findOutbox(outboxId);
         outbox.setPublished(true);
         outbox.setPublishing(false);
+        outbox.setPublishingSince(null);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -52,6 +60,7 @@ public class NotificationOutboxService {
         int publishTries = outbox.getPublishTries() + 1;
         outbox.setPublishTries(publishTries);
         outbox.setPublishing(false);
+        outbox.setPublishingSince(null);
         if (publishTries >= MAX_TRIES) {
             outbox.setFailed(true);
         }

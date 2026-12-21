@@ -30,7 +30,6 @@ public class Notification {
     )
     @OnDelete(action = OnDeleteAction.CASCADE)
     private WordData word;
-    private String translation;
     private String dateTime;
     @CreationTimestamp
     private Instant registeredTime;

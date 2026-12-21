@@ -234,7 +234,6 @@ public class WordDataService {
         Notification notification = Notification.builder()
                 .word(wordData)
                 .ownerId(userId)
-                .translation(wordData.getTranslation())
                 .dateTime(scheduleTime.toString())
                 .build();
         notificationRepository.save(notification);
