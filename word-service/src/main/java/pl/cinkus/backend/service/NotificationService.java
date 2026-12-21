@@ -64,7 +64,7 @@ public class NotificationService {
                             .wordId(n.getWord().getId())
                             .word(n.getWord().getWord())
                             .userId(n.getOwnerId())
-                            .translation(n.getTranslation())
+                            .translation(n.getWord().getTranslation())
                             .dateTime(n.getDateTime())
                             .build())
                     .whenComplete((published, exception) -> {

@@ -35,6 +35,7 @@ public class NotificationOutbox {
     private Integer publishTries = 0;
     private boolean isPublished;
     private boolean isPublishing;
+    private Instant publishingSince;
     private boolean isSent;
     private boolean isFailed;
     @CreationTimestamp
